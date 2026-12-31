@@ -3,8 +3,8 @@ import { readSavedLive } from '../live/settings';
 import { HEALTHY, type OutputHealth } from './shell/status-store';
 
 /** The artwork window as the top bar and the status line show it: open or not, the frame rate its previews report, and how it keeps up. */
-export interface LiveOutputStatus extends OutputHealth { open: boolean; fps: number; /** Camera's Blackout (its preview goes dark too). */ blackout: boolean }
-let liveOutputNow: LiveOutputStatus = { open: false, fps: 0, blackout: false, ...HEALTHY };
+export interface LiveOutputStatus extends OutputHealth { guard: boolean; open: boolean; fps: number; /** Camera's Blackout (its preview goes dark too). */ blackout: boolean }
+let liveOutputNow: LiveOutputStatus = { guard: false, open: false, fps: 0, blackout: false, ...HEALTHY };
 const liveOutputListeners = new Set<() => void>();
 export const liveOutputStatus = (): LiveOutputStatus => liveOutputNow;
 export function onLiveOutputStatus(listener: () => void): () => void { liveOutputListeners.add(listener); return () => { liveOutputListeners.delete(listener); }; }
@@ -61,7 +61,7 @@ export function followLiveOutput(): void {
     // Without `held` the window is new or reloaded itself, so it has neither until the Live screen sends them.
     // Closed, the last state is kept: a replugged output with no Live screen gets it back.
     if (open) { liveKept.blackout = held?.blackout === true; liveKept.flashGuard = held?.flashGuard === true; }
-    setLiveOutput({ ...(open ? liveOutputNow : { fps: 0, ...HEALTHY }), open, blackout: open && liveKept.blackout });
+    setLiveOutput({ ...(open ? liveOutputNow : { fps: 0, ...HEALTHY }), open, guard: open && liveKept.flashGuard, blackout: open && liveKept.blackout });
   });
   void bridge.loadSettings().catch(() => {});
 }

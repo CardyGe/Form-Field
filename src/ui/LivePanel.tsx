@@ -183,7 +183,7 @@ export default function LivePanel({ onError }: { onError: (message: string) => v
         {live.displays.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}</select></label>
       {live.outputOpen ? <button className="secondary-button" onClick={live.closeOutput}>Close output</button>
         : <button className="primary-button" disabled={!live.desktop || !live.displays.some(d => d.id === s.display) || s.source.kind === 'file'} title={s.source.kind === 'file' ? 'Video files play in this preview only. Choose a camera or the test pattern to open the output.' : 'Show the artwork full screen on the chosen display · Close output takes it down'} onClick={() => void live.openOutput()}>Open output</button>}
-      <button className="text-button" onClick={live.clear}>Clear</button>
+      <button className="text-button" title="Clear the camera artwork and its output" onClick={live.clear}>Clear picture</button>
       <i className="cam-sep" aria-hidden="true" />
       <FlashGuardButton on={live.flashGuard} onChange={live.setFlashGuard} />
       {warning && <span className="map-status-alert" role="alert" title={warning}>{warning}</span>}

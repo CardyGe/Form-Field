@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import type { Workspace } from '../commands/registry';
+import { useEffect, useRef, useState } from 'react';
 import type { LibraryChip } from '../looks/looks';
 import type { CreateChip, PanelChip } from './shell/Library';
 
@@ -46,7 +47,7 @@ function readPreferences(): Preferences {
   try { return preferencesFrom(JSON.parse(localStorage.getItem(KEY) ?? 'null'), window.innerWidth); } catch { return defaults; }
 }
 
-export function useWorkspace() {
+export function useWorkspace(mode: Workspace) {
   const [preferences, setPreferences] = useState(readPreferences);
   const currentPreferences = useRef(preferences);
   currentPreferences.current = preferences;
@@ -65,8 +66,29 @@ export function useWorkspace() {
     requestAnimationFrame(() => focusButton.current?.focus({ preventScroll: true }));
   };
   /** The library panel docked on every workspace: shown or collapsed to its strip, its width and its chip. */
-  const toggleLibrary = () => updatePreferences(value => ({ ...value, libraryShown: !value.libraryShown }));
-  const setLibraryWidth = (width: number, inMix: boolean) => updatePreferences(value => inMix ? { ...value, libraryWidthMix: clampWidth(width, MIX_LIBRARY_WIDTH) } : { ...value, libraryWidth: clampWidth(width) });
+  // Leave space for all eight Perform strips and both Play decks. Opening the library
+  // temporarily on a small screen must not overwrite the desktop layout.
+  const [width, setWidth] = useState(() => window.innerWidth);
+  const [temporary, setTemporary] = useState<Workspace | null>(null);
+  useEffect(() => {
+    const resize = () => setWidth(window.innerWidth);
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
+  const compactAt = (panel: number) => (mode === 'perform' || mode === 'mix') && width - panel < 924;
+  const own = mode === 'mix' ? 'libraryWidthMix' : 'libraryWidth', limits = mode === 'mix' ? MIX_LIBRARY_WIDTH : LIBRARY_WIDTH, libraryMin = limits.min;
+  const compact = compactAt(preferences[own]);
+  useEffect(() => { setTemporary(null); }, [mode, width]);
+  const libraryShown = compact ? temporary === mode : preferences.libraryShown;
+  const libraryMax = mode === 'mix' ? Math.min(LIBRARY_WIDTH.max, Math.max(limits.min, width - 708)) : LIBRARY_WIDTH.max;
+  const libraryWidth = Math.min(preferences[own], libraryMax);
+  const toggleLibrary = () => compact ? setTemporary(libraryShown ? null : mode)
+    : updatePreferences(value => ({ ...value, libraryShown: !value.libraryShown }));
+  const setLibraryWidth = (requested: number) => {
+    const next = Math.min(libraryMax, clampWidth(requested, limits));
+    if (compactAt(next)) setTemporary(mode);
+    updatePreferences(value => ({ ...value, [own]: next }));
+  };
   const setLibraryChip = (chip: PanelChip, inCreate: boolean) => updatePreferences(value => chooseChip(value, chip, inCreate));
   const setLibrarySize = (librarySize: LibrarySize) => updatePreferences(value => ({ ...value, librarySize }));
   const toggleLayers = () => {
@@ -80,7 +102,7 @@ export function useWorkspace() {
     requestAnimationFrame(() => inspectorButton.current?.focus({ preventScroll: true }));
   };
   const toggleSidePanel = () => updatePreferences(value => ({ ...value, sidePanel: !value.sidePanel, inspectorOpen: true }));
-  return { ...preferences, toggleSidePanel, focusMode, setFocusMode,
+  return { ...preferences, libraryShown, libraryWidth, libraryMin, libraryMax, toggleSidePanel, focusMode, setFocusMode,
     layersButton, inspectorButton, focusButton,
     toggleFocus, toggleLibrary, setLibraryWidth, setLibrarySize, setLibraryChip, toggleLayers, closeLayers, toggleInspector };
 }

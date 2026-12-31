@@ -49,7 +49,7 @@ const SHORT: Record<string, string> = { 'Movement response': 'Movement', 'Jump o
 export function Slider({ label, short, value, min, max, step, reset, unit = '', shown, disabled = false, onChange, react }: { label: string; /** What the bar says, where a heading says the rest. */ short?: string; value: number; min: number; max: number; step: number; reset: number; unit?: string; shown?: string; disabled?: boolean; onChange: (value: number) => void; react?: Omit<ComponentProps<typeof ReactTo>, 'label'> }) {
   const toReset = () => { if (!disabled && value !== reset) onChange(reset); };
   const units = plainUnits({ min, max, step, unit }), share = (n: number) => (n - min) / (max - min) * 100, at = share(value), middle = min < 0 && max > 0 ? share(0) : 0;
-  const field = <div className="live-control"><span><span title="Double-click to reset" onDoubleClick={toReset}>{short ?? SHORT[label] ?? label}</span>{shown ? <output>{shown}</output>
+  const field = <div className="live-control" data-live-label={label}><span><span title="Double-click to reset" onDoubleClick={toReset}>{short ?? SHORT[label] ?? label}</span>{shown ? <output>{shown}</output>
     : <SliderValue label={label} text={units.show(value)} parse={units.parse} disabled={disabled} onChange={onChange} />}</span>
     <input aria-label={label} title={`${label} · double-click to reset${react ? ' · right-click to link' : ''}`} type="range" min={min} max={max} step={step} value={value} disabled={disabled} onDoubleClick={toReset} onChange={e => onChange(Number(e.target.value))}
       style={{ '--from': `${Math.min(middle, at)}%`, '--to': `${Math.max(middle, at)}%` } as CSSProperties} /></div>;

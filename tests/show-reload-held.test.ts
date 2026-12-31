@@ -30,6 +30,7 @@ test('a reloaded page takes the wall\'s Blackout and guard; a wall reload with n
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(showLoaded(), true);
   assert.equal(mapStatus().blackout, true, 'the top bar shows the wall dark');
+  assert.equal(mapStatus().guard, true, 'the top bar follows the restored wall guard');
   assert.equal(mapStatus().wallOpen, true);
   assert.equal(sent.some(m => m.type === 'blackout' && m.on === false), false, 'the wall is never lit by the reload');
   assert.equal(sent.some(m => m.type === 'flashGuard' && m.on === false), false, 'the guard is never dropped by the reload');

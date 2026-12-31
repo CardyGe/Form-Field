@@ -128,9 +128,9 @@ try {
     }
     // No cell chosen yet: a click on a tile only selects it, and the status line says what to do.
     await library.getByRole('button', { name: 'All', exact: true }).click();
-    assert.equal((await libraryHead().textContent()).trim(), 'No cell selected');
+    assert.equal((await libraryHead().textContent()).trim(), 'Add a scene first');
     await unfold(studio, 'preset:salt-mandala'); await tile('preset:salt-mandala').click();
-    await until(async () => (await statusLine().textContent()).includes('Pick a cell or a shape first, or drag.'), 3000, 'the status line to say what to do');
+    await until(async () => (await statusLine().textContent()).includes('Add a scene first, then choose a look.'), 3000, 'the status line to say what to do');
     assert.equal(await tile('preset:salt-mandala').evaluate(el => el === document.activeElement), true, 'the clicked tile did not take focus');
     assert.equal(await studio.locator('[data-cell][data-filled="true"]').count(), 0, 'a click with no cell chosen filled one');
     // A new scene is ready to fill: its first cell is chosen, the header names it, and each look clicked moves on to the next cell.

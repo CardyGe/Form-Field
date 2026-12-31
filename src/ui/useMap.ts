@@ -158,8 +158,8 @@ let session: Session | null = null;
  * What the top bar shows of Map, followed for the window's life: the show's file, whether its autosave failed,
  * and whether the wall is open with the frame rate it last reported and how it keeps up. One object per change, for useSyncExternalStore.
  */
-export interface MapStatus extends OutputHealth { file: string | null; saveFailed: boolean; wallOpen: boolean; fps: number | null; /** Map's Blackout, kept while the wall is closed: it opens dark. */ blackout: boolean }
-let mapStatusNow: MapStatus = { file: null, saveFailed: false, wallOpen: false, fps: null, blackout: false, ...HEALTHY };
+export interface MapStatus extends OutputHealth { guard: boolean; file: string | null; saveFailed: boolean; wallOpen: boolean; fps: number | null; /** Map's Blackout, kept while the wall is closed: it opens dark. */ blackout: boolean }
+let mapStatusNow: MapStatus = { guard: false, file: null, saveFailed: false, wallOpen: false, fps: null, blackout: false, ...HEALTHY };
 const mapStatusListeners = new Set<() => void>();
 export const mapStatus = (): MapStatus => mapStatusNow;
 export function onMapStatus(listener: () => void): () => void { mapStatusListeners.add(listener); return () => { mapStatusListeners.delete(listener); }; }
@@ -204,7 +204,7 @@ function mapSession(): Session {
       // Held, since nothing is running on this new page: a look at Map or Perform and back does not close it.
       created.wallHeld = true; sayWallKept(created);
     }
-    created.outputOpen = open; setMapStatus({ wallOpen: open, fps: null, ...HEALTHY }); wallChanged(created, open);
+    created.outputOpen = open; setMapStatus({ wallOpen: open, guard: created.flashGuard, fps: null, ...HEALTHY }); wallChanged(created, open);
     if (!open) { created.wallHeld = false; sayWallKept(created); return; }
     created.sentSources = new Map(); performService().wallReopened();
     // A wall that reloads or comes back with no Map or Perform screen on show and no show running (held after End show, or a
@@ -929,7 +929,7 @@ export function useMap(onError: (message: string) => void) {
   useEffect(() => { if (performing) { kept.marksOnWall = false; setMarksOnWallState(false); } }, [performing]);
 
   const setBlackout = (on: boolean) => { kept.blackout = on; setMapStatus({ blackout: on }); setBlackoutState(on); if (outputOpen) bridge?.send({ type: 'blackout', on }); };
-  const setFlashGuard = (on: boolean) => { kept.flashGuard = on; setFlashGuardState(on); if (outputOpen) bridge?.send({ type: 'flashGuard', on }); };
+  const setFlashGuard = (on: boolean) => { kept.flashGuard = on; setMapStatus({ guard: on }); setFlashGuardState(on); if (outputOpen) bridge?.send({ type: 'flashGuard', on }); };
   const setTestGrid = (on: boolean) => { kept.testGrid = on; setTestGridState(on); if (outputOpen) bridge?.send({ type: 'testGrid', on }); };
   const setMarksOnWall = (on: boolean) => { kept.marksOnWall = on; setMarksOnWallState(on); };
   /** Freeze holds the wall's picture: the instruments stop where they are. */

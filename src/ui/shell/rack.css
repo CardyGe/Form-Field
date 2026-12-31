@@ -99,3 +99,10 @@
   .rk-panel > header span { flex: 1; min-width: 0; overflow: hidden; color: var(--ff-muted); text-overflow: ellipsis; white-space: nowrap; }
   .rk-panel > header .rk-icon { margin-left: auto; }
 }
+
+@layer shell {
+  .rack-layout .tb-files .text-button:has(> svg) { min-width: 28px; }
+  @media (min-width: 1600px) {
+    .rack-layout .tb-files .text-button:nth-last-child(-n+3):has(> svg) { width: auto; padding-inline: 6px; font-size: 12px; gap: 4px; }
+  }
+}

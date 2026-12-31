@@ -14,12 +14,14 @@ export interface RackDialProps {
   onStart(): void; onEnd(): void; onTurn(at: number, fine: boolean): void; onReset(): void;
   /** While mapping, a press chooses the dial and turns nothing. */ onChoose?(): void;
   title?: string; children?: ReactNode;
+  /** Rows controlled by a dial in the assignment box. */
+  rows?: { device: string; keys: string[] };
   /** Its face: the name over it, the number under it. */
   knob: { /** Short enough to stand over it. */ name: string; /** Its usual place, where a drag rests. */ usual?: number; /** Where its arc starts: the middle, for what goes both ways. */ zero: number; /** The stretch it moves over by itself, and where it is in it now. */ stretch?: { from: number; to: number; now(): number | undefined } };
 }
 
 /** One dial of the rack: drag up and down, Shift for fine, double-click for its usual value. A press alone changes nothing. */
-export function RackDial({ label, read, at, step, number, moving, asleep, chosen, onStart, onEnd, onTurn, onReset, onChoose, title, knob }: RackDialProps) {
+export function RackDial({ label, read, at, step, number, moving, asleep, chosen, onStart, onEnd, onTurn, onReset, onChoose, title, knob, rows }: RackDialProps) {
   const held = useRef<{ y: number; from: number; start: number; fine: boolean } | null>(null), latest = useRef(at), box = useRef<HTMLDivElement>(null), stop = useRef<() => void>(undefined);
   useLive(box, !!knob.stretch, () => knob.stretch?.now());
   latest.current = at;
@@ -27,6 +29,18 @@ export function RackDial({ label, read, at, step, number, moving, asleep, chosen
   ended.current = onEnd;
   // Taken away mid-drag, by a knob or another layer: the step of Undo still ends.
   useEffect(() => () => { stop.current?.(); if (held.current) ended.current(); }, []);
+  // Only inspect the current device on focus. Moving a dial never triggers layout or scrolling.
+  const marked = useRef<HTMLElement[]>([]);
+  const clearRows = () => { for (const row of marked.current) row.classList.remove('dial-target'); marked.current = []; };
+  useEffect(() => clearRows, []);
+  const markRows = () => {
+    if (!rows || onChoose) return;
+    const device = box.current?.closest('.rl-rack')?.querySelector(`[data-device="${CSS.escape(rows.device)}"]`);
+    if (!device) return;
+    marked.current = [...device.querySelectorAll<HTMLElement>('[data-key], [data-live-label]')].filter(row =>
+      row.dataset.key ? rows.keys.includes(row.dataset.key) : row.dataset.liveLabel === label);
+    for (const row of marked.current) row.classList.add('dial-target');
+  };
   const free = !moving && !onChoose;
   const drop = () => { if (!held.current) return; held.current = null; stop.current?.(); onEnd(); };
   /** Esc puts it back, as on a slider. */
@@ -52,7 +66,7 @@ export function RackDial({ label, read, at, step, number, moving, asleep, chosen
     e.preventDefault(); e.stopPropagation(); onStart();
     onTurn(Math.min(1, Math.max(0, at + way * step * (e.shiftKey ? .1 : 1))), e.shiftKey);
   };
-  return <div ref={box} className={`rk-dial knob${moving ? ' moving' : ''}${asleep ? ' asleep' : ''}${chosen ? ' chosen' : ''}`} role={onChoose ? 'button' : 'slider'} tabIndex={0} aria-label={label} aria-pressed={onChoose ? !!chosen : undefined} aria-disabled={moving && !onChoose || undefined}
+  return <div ref={box} onFocus={markRows} onBlur={clearRows} className={`rk-dial knob${moving ? ' moving' : ''}${asleep ? ' asleep' : ''}${chosen ? ' chosen' : ''}`} role={onChoose ? 'button' : 'slider'} tabIndex={0} aria-label={label} aria-pressed={onChoose ? !!chosen : undefined} aria-disabled={moving && !onChoose || undefined}
     {...(onChoose ? {} : { 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(at * 100), 'aria-valuetext': read })}
     title={title ?? `${label}${moving ? '\nMoving by itself now' : '\nDrag up or down · Shift for fine · double-click to reset'}`}
     onPointerDown={e => { if (e.button !== 0 || e.ctrlKey) return; if (onChoose) { onChoose(); return; } if (!free) return; e.currentTarget.setPointerCapture(e.pointerId); grab(e.clientY, e.shiftKey); }}

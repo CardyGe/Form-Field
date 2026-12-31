@@ -117,11 +117,11 @@
   .mx-fx.pl-fx { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0 3px 3px; }
   .pl-fx > header { flex: none; display: flex; align-items: center; height: 22px; padding-left: 3px; color: var(--rl-name); font-size: 12px; font-weight: 500; cursor: pointer; } .pl-fx > header > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pl-fx:not(.out) > header, .pl-fx.chosen > header { color: var(--ff-text); } .pl-fx.chosen > header { font-weight: 600; }
-  .pl-lift { flex: 1; min-height: 0; border-radius: 3px; cursor: grab; } .pl-lift.held { cursor: grabbing; }
+  .pl-lift { flex: 1; min-height: 28px; border-radius: 3px; cursor: grab; } .pl-lift.held { cursor: grabbing; }
   .pl-lift > .veil { bottom: calc(var(--at) * var(--open, 1) * 100%); background: #050504b8; } .pl-lift::after { content: ''; position: absolute; z-index: 1; inset: auto 0 calc(var(--at) * var(--open, 1) * (100% - 2px)); height: 2px; background: var(--lit); pointer-events: none; }
   .pl-lift > .dot { left: clamp(8px, var(--x), calc(100% - 8px)); bottom: clamp(1px, calc(var(--at) * 100% - 7px), calc(100% - 15px)); margin: 0 0 0 -7px; }
   .pl-lift > output { top: 0; right: 0; border-radius: 0 0 0 2px; } .out > .pl-lift > output { display: none; }
-  .pl-fx > .pl-hit { flex: none; height: 24px; padding: 0 1px; border-radius: 3px; font-size: 11px; }
+  .pl-fx > .pl-hit { flex: none; height: 28px; padding: 0 1px; border-radius: 3px; font-size: 11px; }
   /* What follows the sound: a ring where the sound has it, beside the dot where the hand has it, and what it listens to. */
   .pl-glass > .beat { position: absolute; z-index: 2; box-sizing: border-box; width: 18px; height: 18px; border: 3px solid var(--lit); border-radius: 50%; pointer-events: none; }
   .pl-pad > .beat { left: calc(var(--x) + var(--beat-x, 0) * var(--swing-x)); top: calc(var(--y) - var(--beat-y, 0) * var(--swing-y)); margin: -9px; }
@@ -167,4 +167,51 @@
   .rl-rack.tight .rl > header :is(.rl-dots, .rl-clock:not(.on), .rl-solo:not([aria-pressed="true"])) { display: none; }
   .rl-rack.tight .rl-wait > div + div > h4 { height: 30px; line-height: 34px; } .rl-rack.tight .rl-options :is(.stacked-label, .background-color, .checkbox-row, .seed-row) { min-height: 30px; }
   @media (max-width: 1500px) { .pl-fx > header { padding-left: 1px; font-size: 11px; } .mx-fx.pl-fx { padding-inline: 2px; } }
+}
+
+@layer shell {
+  /* Let the three moving pictures lead. The deck colour still identifies the
+     number, selected header, fader and share of the mix. */
+  .mx-deck > header, .mx-out, .mx-deck .mx-name[aria-pressed="true"] { background: var(--rl-panel); color: var(--ff-text); }
+  .mx-deck .mx-name[aria-pressed="true"] { box-shadow: inset 0 -2px var(--mine); }
+  .mx-name > b { color: var(--mine); background: transparent; }
+  .mx-out { box-shadow: inset 0 -2px var(--ff-text); justify-content: space-between; }
+  .mx-out > b { flex: none; color: var(--ff-live); font-size: 12px; } .mx-out > .rl-choice { color: var(--ff-text); }
+  .mx-deck > header .mx-add { justify-content: center; }
+  .mx-channel { background: var(--rl-panel); }
+  .pl-hit:not(.held,:hover,:focus-visible) { background: var(--rl-edge); color: var(--ff-text); }
+  .pl-fx > header { color: var(--ff-text); }
+  .pl-lift { background: #292828; }
+  .pl-fx.out:not(:hover,:focus-within) .pl-shot { opacity: .16; }
+  .pl-fx.out:not(:hover,:focus-within) .veil { opacity: 0; }
+  .pl-fx.out:not(:hover,:focus-within) .pl-lift::after { background: #999794; }
+  .pl-fx.out:not(:hover,:focus-within) .dot { border-color: #bbb9b6; }
+  .pl-foot .pl-dev:not(.picked,:hover,:focus-within) .pl-shot { opacity: .24; }
+  .pl-foot .rl.muted :is(.pl-rows, .pl-type) { opacity: .85; }
+  .pl-fx.chosen > header { box-shadow: inset 0 -2px var(--dev); }
+
+  /* Keep four playable columns even with the compact library open. */
+  @container mix (max-width: 925px) {
+    .mx-stage:has(.pl-places) { grid-template-columns: 1fr minmax(258px, 1fr) 1fr; }
+    .mx-deck:has(.pl-places) .mx-eq { width: 36px; }
+    .mx-deck:has(.pl-places) .mx-vol { width: 32px; }
+    .mx-deck:has(.pl-places) .mx-vol i { max-width: 100%; }
+    .mx-line { gap: 6px; padding-inline: 5px; }
+    .mx-line > .mx-go { width: 70px; }
+    .pl-fx > header { padding: 0; }
+    .mx-fx.pl-fx { padding-inline: 1px; }
+  }
+}
+@layer shell {
+  /* The master's line stays one line in the narrowest centre. */
+  @container mixer (max-width: 320px) {
+    .mx-line { padding-inline: 4px; gap: 4px; row-gap: 0; }
+    .mx-master > .mx-name { padding-inline: 5px; }
+    .mx-hold > .mx-go { width: 65px; font-size: 11px; }
+  }
+  @media (max-width: 1080px) {
+    .mix-shell .cam-bar { gap: 4px; }
+    .mix-shell .cam-bar .live-inline select { min-width: 0; width: 152px; }
+    .mix-shell .cam-bar .mx-quality select { width: 82px !important; }
+  }
 }

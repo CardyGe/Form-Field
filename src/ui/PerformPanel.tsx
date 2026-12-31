@@ -10,6 +10,7 @@ import { showGuardPolicy } from '../map/messages';
 import { useFlashGuardStatus } from './shell/StatusLine';
 import { statusStore } from './shell/status-store';
 import { presetComposition, type EditAction } from '../map/editor';
+import { zoneShapes } from '../perform/resolve';
 import { checkSet } from '../perform/check-set';
 import { videoMissing, videoUrl } from '../map/videoUrl';
 import { wallFaults } from '../perform/faults';
@@ -46,8 +47,8 @@ const stamp = () => `${Date.now().toString(36)}-${Math.random().toString(36).sli
 const newClip = (name: string, sourceId: string): Clip => ({ id: `clip-${stamp()}`, name: name.slice(0, 40), sourceId, hueOffset: 0, blend: null, audioBand: 'level' });
 
 /** The next thing to do or the next thing coming, in one line that can be read from a metre away. */
-function nextLine(view: PerformView, set: PerformanceSet, canStart: boolean): { text: string; urgent: boolean } {
-  if (!view.running) return { text: canStart ? 'Ready' : 'Add a clip to start', urgent: false };
+function nextLine(view: PerformView, set: PerformanceSet, canStart: boolean, outputOpen: boolean): { text: string; urgent: boolean } {
+  if (!view.running) return { text: canStart ? outputOpen ? 'Ready to launch' : 'Ready to rehearse' : set.scenes.length ? 'Choose a look' : 'Add a scene', urgent: false };
   if (!view.controls.ready) return { text: 'Press SEND ALL to read the controls', urgent: true };
   const { queue, sceneIndex } = view.launcher, now = beatAt(view.clock, performance.timeOrigin + performance.now());
   const beatsTo = (beat: number) => { const n = Math.max(0, Math.ceil(beat - now)); return `${n} beat${n === 1 ? '' : 's'}`; };
@@ -323,7 +324,13 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     return () => { current = false; };
   }, [checkOpen, videoFiles, map.desktop]);
   const heavy = view.stuck.filter(id => !faults.has(id));
-  const line = nextLine(view, set, canStart);
+  const line = nextLine(view, set, canStart, map.outputOpen);
+  // Share Check Set's ownership rules. A rehearsal can start without a wall route.
+  const unplaced = useMemo(() => {
+    if (view.running || !canStart) return -1;
+    return zoneShapes(set.zones, map.show.shapes).findIndex((ids, zone) =>
+      !ids.length && set.scenes.some(scene => scene.cells[zone] != null));
+  }, [view.running, canStart, set.zones, set.scenes, map.show.shapes]);
 
   const stateKey = rehearsal ? 'rehearsing' : view.running ? 'running' : 'stopped';
   return <section className="live-shell pf-shell" role="region" aria-label="Perform" data-side={sidebar ? '' : undefined} data-editing={editing && !sidebar ? '' : undefined}>
@@ -350,7 +357,12 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
       <div className="pf-mid">
         {/* Not a native select: one would keep the keyboard after closing, and the controller keys would silently stop. */}
         <div className="pf-launch">Launch<button type="button" aria-label="Launch timing" aria-haspopup="menu" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setLaunchMenu({ x: r.left, y: r.bottom + 4 }); }}>{QUANTIZE.find(q => q.value === set.launchQuantize)?.label}</button></div>
-        <div className={`pf-next ${line.urgent ? 'urgent' : ''}`} role="status">{line.text}</div>
+        {unplaced >= 0
+          ? <button className="pf-next pf-route" title={`Choose a place for ${set.zones[unplaced].name}`} onClick={e => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              actions.chooseZone(unplaced, rect.left, rect.bottom);
+            }}>Zone {unplaced + 1} needs a place</button>
+          : <div className={`pf-next ${line.urgent ? 'urgent' : ''}`} role="status">{line.text}</div>}
         {(map.freeze || map.testGrid) && <div className="pf-flags">
           {map.freeze && <button type="button" aria-label="Frozen: turn off" onClick={() => map.setFreeze(false)}>FROZEN ✕</button>}
           {map.testGrid && <button type="button" aria-label="Test grid: turn off" onClick={() => map.setTestGrid(false)}>TEST GRID ✕</button>}
@@ -390,7 +402,7 @@ export default function PerformPanel({ onError, onEditClip, onCopyClip, draftNam
     {launchMenu && <MapMenu x={launchMenu.x} y={launchMenu.y} label="Launch timing" onClose={closeLaunchMenu} entries={QUANTIZE.map((q): MenuEntry => ({ kind: 'item', label: q.label, checked: set.launchQuantize === q.value, onSelect: () => { edit({ ...current(), launchQuantize: q.value }); } }))} />}
     {checkOpen && <aside className="pf-sound pf-check" aria-label="Check Set" data-controller-keys>
       <div className="pf-aside-head"><strong>Check Set</strong><button type="button" className="pf-head-btn" aria-label="Close Check Set" onClick={() => setCheckOpen(false)}>Close</button></div>
-      <ul>{checkSet(map.show, { bpm: view.running ? view.clock.bpm : undefined, prepareMs: timed, missing, midiInputs: MIDIMIX_PERFORM_INPUTS }).map((r, i) => <li key={i} className={r.level}><b>{r.level === 'error' ? 'Problem' : 'Check'}</b> {r.message}</li>)}</ul>
+      <ul>{checkSet(map.show, { bpm: view.running ? view.clock.bpm : undefined, prepareMs: timed, missing, midiInputs: MIDIMIX_PERFORM_INPUTS }).sort((a, b) => Number(b.level === 'error') - Number(a.level === 'error')).map((r, i) => <li key={i} className={r.level}><b>{r.level === 'error' ? 'Problem' : 'Check'}</b> {r.message}</li>)}</ul>
     </aside>}
     {zoneMenu && <MapMenu x={zoneMenu.x} y={zoneMenu.y} label={`Place for zone ${zoneMenu.zone + 1}`} entries={zoneEntries(zoneMenu.zone)} onClose={() => setZoneMenu(null)} />}
     {confirming && <div className="pf-confirm" role="dialog" aria-modal="true" aria-label="End the show?">

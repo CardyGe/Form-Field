@@ -263,7 +263,7 @@
 /* Narrow windows: the idle "Ready" line gives way; a line that needs the operator stays, but short. */
 @layer shell {
   @media (max-width: 1040px) {
-    .pf-next:not(.urgent) { display: none; }
+    .pf-next:not(.urgent,.pf-route) { display: none; }
     .pf-next.urgent { flex: 0 1 auto; max-width: 96px; }
   }
 }
@@ -295,5 +295,35 @@
     .pf-knob-dial.rk-dial { width: 28px; height: 28px; }
     .pf-strip-lower { gap: 4px; }
     .pf-strip-lower .pf-btn { padding: 0; font-size: 11px; }
+  }
+}
+
+@layer shell {
+  .pf-notices:empty { display: none; }
+  .pf-next.pf-route { cursor: pointer; min-height: 28px; flex: 0 1 auto; min-width: 132px; padding: 0 6px; border: 0; border-radius: 4px; background: var(--ff-raised); color: var(--ff-accent); }
+  .pf-next.pf-route:hover { background: var(--ff-hover); }
+  .pf-zone.unset:not(:hover,:focus-visible) { background: var(--ff-bg); }
+  .pf-zone.unset small { color: var(--ff-muted); }
+  .pf-main { scroll-padding-right: calc(var(--pf-scene-w) + 12px); }
+  .pf-master-strip, .pf-scenes-head { position: sticky; right: 8px; z-index: 3; box-shadow: -4px 0 var(--ff-bg); }
+  @media (max-width: 1120px) {
+    .pf-mid { gap: 6px; padding-inline: 0; }
+    .pf-status, .pf-left { gap: 6px; }
+  }
+}
+
+@layer shell {
+  /* Rows scroll vertically inside the horizontal strip, so their scene buttons
+     cannot stick to the outer scrollport directly. Match its remaining travel. */
+  .pf-main { container: performance / inline-size; scroll-timeline: --zones inline; }
+  @keyframes pin-scene {
+    from { translate: calc(100cqw - 924px) 0; }
+    to { translate: 0 0; }
+  }
+  @container performance (max-width: 923px) {
+    .pf-row > :is(.pf-scene, .pf-scene-name) {
+      position: relative; z-index: 3; box-shadow: -4px 0 var(--ff-bg);
+      animation: pin-scene linear both; animation-timeline: --zones;
+    }
   }
 }

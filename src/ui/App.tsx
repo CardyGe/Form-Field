@@ -83,6 +83,7 @@ import { linksNeedSound, type Link } from '../react/links';
 import { signalLabel } from '../react/signals';
 import { StatusLine, useFlashGuardStatus } from './shell/StatusLine';
 import { Library } from './shell/Library';
+import { SendToMix } from './shell/MixTarget';
 import { FoldEntry, FoldHeading } from './shell/library-place';
 import { setOpenLook } from '../looks/open-look';
 import { statusStore } from './shell/status-store';
@@ -283,7 +284,8 @@ const instrumentCatalogue = [
 
 
 export default function App() {
-  const workspace = useWorkspace();
+  const [mode, setMode] = useState<Workspace>('studio');
+  const workspace = useWorkspace(mode);
   const [librarySearch, setLibrarySearch] = useState('');
   const libraryQuery = librarySearch.trim().toLowerCase();
   const [project, setProject] = useState<Project>(createProject);
@@ -307,8 +309,6 @@ export default function App() {
     if (!press(layerSubject({ place: 'create', scope: id, layer, device: 'src', edit: (change, merge) => editLayer(change, id, merge) }))) notify('Everything here is locked or moves by itself, so Vary has nothing to change.');
   };
   const [playing, setPlaying] = useState(true), phase = useRef(0), rendererRef = useRef<StudioRenderer | null>(null);
-  /** Live is a separate screen over the studio; the studio pauses underneath it. */
-  const [mode, setMode] = useState<Workspace>('studio');
   // Installation mode: launched with it on, the app goes straight to the show it ran last (Map or Live), which opens its output.
   useEffect(() => { void loadInstallation().then(settings => { if (settings?.on) setMode(settings.surface); }); }, []);
   const [emberSound, setEmberSound] = useState<ReactivityEngine | null>(null);
@@ -996,13 +996,12 @@ export default function App() {
   const tight = rackOn && !workspace.focusMode && !shapeEdit;
   const undoButtons = <><button className="icon-button" title="Undo · ⌘Z" disabled={!history.current.length} onClick={undo}><Icon name="undo" /></button><button className="icon-button" title="Redo · ⇧⌘Z" disabled={!future.current.length} onClick={redo}><Icon name="redo" /></button></>;
   const viewButtons = <><button className={checker ? 'selected-tool' : ''} title="Toggle transparency checker" aria-pressed={checker} onClick={() => setChecker(v => !v)}><Icon name="grid" size={15} /></button><button ref={workspace.inspectorButton} className={`workspace-tool ${workspace.inspectorOpen && !workspace.focusMode ? 'active' : ''}`} aria-label="Toggle inspector" aria-expanded={workspace.inspectorOpen && !workspace.focusMode} aria-controls="inspector-panel" onClick={workspace.toggleInspector} disabled={workspace.focusMode} title={rackOn ? 'Devices · I' : 'Settings · I'}><Icon name="inspector" size={16}/></button><button ref={workspace.focusButton} className="workspace-tool focus-toggle" aria-label={workspace.focusMode ? 'Exit focus mode' : 'Focus preview'} aria-pressed={workspace.focusMode} onClick={workspace.toggleFocus} title={workspace.focusMode ? 'Exit focus · F or Esc' : 'Focus preview · F'}><Icon name="focus" size={16}/><span>{workspace.focusMode ? 'Exit focus' : 'Focus'}</span></button></>;
-  const fileButtons = <><button className="text-button" title="New composition · ⌘N" disabled={exporting || !!shapeEdit} onClick={() => void newProject()}><Icon name="plus" size={16} />New</button><button className="text-button" title="Open · ⌘O" disabled={!!shapeEdit} onClick={() => void open()}><Icon name="folder" size={16} />Open</button><button className="text-button" title={fileName ? `Save to ${fileName} · ⌘S\nShift-click or ⇧⌘S to save as a new file` : 'Save · ⌘S'} disabled={!!shapeEdit} onClick={e => void save(e.shiftKey)}><Icon name="save" size={16} />Save</button>{!shapeEdit && <button className="text-button" title="Put this composition in the show as a look" disabled={!project.layers.length} onClick={addToShow}><Icon name="toShow" size={16} />Add to show</button>}<button className="text-button" title="Put this composition on the mixer's free deck" disabled={!project.layers.length} onClick={() => { const side = mixSession.load(projectRef.current); statusStore.warn('library', `On deck ${side + 1} in Mix.`); }}><Icon name="toMix" size={16} />To Mix</button><button className="primary-button" disabled={!!shapeEdit || !project.layers.length} title={shapeEdit ? shapeEdit.from === 'library' ? 'Choose Done to export your own composition' : 'Go back to Map to export your own composition' : undefined} onClick={e => { e.currentTarget.focus(); setExportOpen(true); }}><Icon name="download" size={16} />Export</button></>;
+  const fileButtons = <><button className="text-button" title="New composition · ⌘N" disabled={exporting || !!shapeEdit} onClick={() => void newProject()}><Icon name="plus" size={16} />New</button><button className="text-button" title="Open · ⌘O" disabled={!!shapeEdit} onClick={() => void open()}><Icon name="folder" size={16} />Open</button><button className="text-button" title={fileName ? `Save to ${fileName} · ⌘S\nShift-click or ⇧⌘S to save as a new file` : 'Save · ⌘S'} disabled={!!shapeEdit} onClick={e => void save(e.shiftKey)}><Icon name="save" size={16} />Save</button>{!shapeEdit && <button className="text-button" title="Put this composition in the show as a look" disabled={!project.layers.length} onClick={addToShow}><Icon name="toShow" size={16} />Add to show</button>}<SendToMix disabled={!project.layers.length} send={() => { const side = mixSession.load(projectRef.current); statusStore.warn('library', `On deck ${side + 1} in Mix.`); }} /><button className="primary-button" disabled={!!shapeEdit || !project.layers.length} title={shapeEdit ? shapeEdit.from === 'library' ? 'Choose Done to export your own composition' : 'Go back to Map to export your own composition' : undefined} onClick={e => { e.currentTarget.focus(); setExportOpen(true); }}><Icon name="download" size={16} />Export</button></>;
   const viewerBar = <div className="viewer-toolbar">
       <div className="workspace-tools"><button ref={workspace.layersButton} className={`workspace-tool ${workspace.layersExpanded ? 'active' : ''}`} aria-label="Toggle layer list" aria-expanded={workspace.layersExpanded} aria-controls="layer-panel" onClick={workspace.toggleLayers} disabled={workspace.focusMode} title="Layers"><Icon name="layers" size={16}/></button><span className="viewer-meta">{selected && <strong>{selected.name}</strong>}{project.width} × {project.height}<span> · {Number((project.fps.num / project.fps.den).toFixed(2))} fps</span></span></div>
       <div className="viewer-options"><span className="live-badge"><i />{exporting ? 'Exporting' : playing ? 'Playing' : 'Paused'}</span>{viewButtons}</div>
     </div>;
-  const libraryWidth = mode === 'mix' ? workspace.libraryWidthMix : workspace.libraryWidth;
-  return <CommandProvider workspace={mode}><StudioKeys api={studioApi} keys={{ exportOpen, exporting, focusMode: workspace.focusMode }} /><MeridianKeys performance={meridianPerformance} /><OutputKeys api={outputApi} workspace={mode} /><WorkspaceKeys api={workspaceApi} /><CommandViews menuContext={`${mode} ${exporting} ${exportOpen}`} /><div data-workspace={mode} className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''} ${rackOn ? 'rack-layout' : ''}`} style={{ ['--lib-w' as string]: `${libraryHidden ? 0 : workspace.libraryShown ? libraryWidth : 32}px` }}>
+  return <CommandProvider workspace={mode}><StudioKeys api={studioApi} keys={{ exportOpen, exporting, focusMode: workspace.focusMode }} /><MeridianKeys performance={meridianPerformance} /><OutputKeys api={outputApi} workspace={mode} /><WorkspaceKeys api={workspaceApi} /><CommandViews menuContext={`${mode} ${exporting} ${exportOpen}`} /><div data-workspace={mode} className={`studio-shell ${workspace.layersExpanded ? 'layers-expanded' : 'layers-collapsed'} ${workspace.inspectorOpen ? '' : 'inspector-hidden'} ${workspace.focusMode ? 'focus-preview' : ''} ${rackOn ? 'rack-layout' : ''}`} style={{ ['--lib-w' as string]: `${libraryHidden ? 0 : workspace.libraryShown ? workspace.libraryWidth : 32}px` }}>
     <input ref={imageInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0]); e.target.value = ''; }} />
     <input ref={kaleidoscopeInputRef} hidden type="file" aria-label="Kaleidoscope image file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], false, selected?.kind === 'kaleidoscope' ? selected.id : undefined); e.target.value = ''; }} />
     <input ref={maskInput} hidden type="file" accept="image/png,image/jpeg" onChange={e => { void importImage(e.target.files?.[0], true); e.target.value = ''; }} />
@@ -1016,8 +1015,8 @@ export default function App() {
     </div>}
 
     <PanelBoundary><div className="shell-body">
-    <Library mode={mode} shown={workspace.libraryShown} hidden={libraryHidden} width={libraryWidth} chip={effectsChip && effectsPlace ? 'effects' : mode === 'studio' ? workspace.libraryChipCreate : workspace.libraryChip} effects={effectsPlace}
-      onToggle={workspace.toggleLibrary} onWidth={width => workspace.setLibraryWidth(width, mode === 'mix')} size={workspace.librarySize} onSize={workspace.setLibrarySize} onChip={chip => { if (chip === 'effects') { showEffects(); return; } setEffectsChip(false); workspace.setLibraryChip(chip, mode === 'studio'); }} onOpen={mode === 'studio' ? openFromLibrary : mode === 'mix' ? loadLook : undefined}
+    <Library mode={mode} shown={workspace.libraryShown} hidden={libraryHidden} width={workspace.libraryWidth} minWidth={workspace.libraryMin} maxWidth={workspace.libraryMax} chip={effectsChip && effectsPlace ? 'effects' : mode === 'studio' ? workspace.libraryChipCreate : workspace.libraryChip} effects={effectsPlace}
+      onToggle={workspace.toggleLibrary} onWidth={workspace.setLibraryWidth} size={workspace.librarySize} onSize={workspace.setLibrarySize} onChip={chip => { if (chip === 'effects') { showEffects(); return; } setEffectsChip(false); workspace.setLibraryChip(chip, mode === 'studio'); }} onOpen={mode === 'studio' ? openFromLibrary : mode === 'mix' ? loadLook : undefined}
       create={mode === 'studio' ? { instruments: libraryInstruments, presets: libraryPresets, search: librarySearch, onSearch: setLibrarySearch } : undefined} />
     <main className="workspace" inert={mode !== 'studio'}>
 

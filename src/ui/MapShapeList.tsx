@@ -1,5 +1,6 @@
-import { useEffect, useState, type DragEvent, type MouseEvent } from 'react';
+import { useEffect, useMemo, useState, type DragEvent, type MouseEvent } from 'react';
 import type { useMap } from './useMap';
+import { zoneShapes } from '../perform/resolve';
 import MapIcon from './mapIcons';
 import { LIVE_SOURCE_ID, MAX_NAME_LENGTH, isShapeLocked, isVideoId, type Shape } from '../map/show';
 import { reactsLabel } from '../map/targets';
@@ -61,6 +62,13 @@ export default function MapShapeList({ map, onMenu, onDropLook }: { map: Map; on
   const soloShape = (id: string) => map.setSolo({ ...map.solo, shapes: map.solo.shapes.includes(id) ? map.solo.shapes.filter(s => s !== id) : [...map.solo.shapes, id] });
   const soloGroup = (id: string) => map.setSolo({ ...map.solo, groups: map.solo.groups.includes(id) ? map.solo.groups.filter(g => g !== id) : [...map.solo.groups, id] });
   /** What a shape plays, in a word or two. */
+  const zones = useMemo(() => {
+    const byShape = new Map<string, number>();
+    zoneShapes(map.show.performance.zones, map.show.shapes).forEach((ids, i) => {
+      for (const id of ids) byShape.set(id, i + 1);
+    });
+    return byShape;
+  }, [map.show.performance.zones, map.show.shapes]);
   const plays = (shape: Shape) => shape.blocker ? 'Blocker' : shape.sourceId === LIVE_SOURCE_ID ? 'Live'
     : isVideoId(shape.sourceId) ? `Video · ${map.show.videos.find(v => v.id === shape.sourceId)?.name ?? ''}`
     : map.show.sources.find(s => s.id === shape.sourceId)?.project.layers[0]?.kind === 'image' ? `Image · ${map.show.sources.find(s => s.id === shape.sourceId)!.project.layers[0].image?.name ?? ''}`
@@ -75,7 +83,8 @@ export default function MapShapeList({ map, onMenu, onDropLook }: { map: Map; on
     onPointerEnter={() => setHighlight([shape.id])} onPointerLeave={() => setHighlight([])} {...dropProps(shape)} onContextMenu={e => { e.preventDefault(); if (map.loaded) onMenu(e, shape.id); }}>
     {renaming === shape.id ? renameBox(shape.id, shape.name, name => map.dispatch({ type: 'rename', shapeId: shape.id, name })) : <button className="map-shape-name" aria-pressed={map.selectedIds.includes(shape.id)} aria-label={shape.name} title={shape.blocker ? 'Blocker: blacks out everything beneath it' : `${shape.name} · ${plays(shape)} · double-click to rename`} onClick={e => select(e, [shape.id])} onDoubleClick={() => { if (!isShapeLocked(map.show, shape)) setRenaming(shape.id); }}>
       <span className={`map-swatch ${shape.blocker ? 'blocker' : ''}`} style={{ background: shape.blocker ? undefined : shape.colour }} /><span className="map-row-name">{shape.name}</span>
-      <span className="map-row-plays">{plays(shape)}</span>{reactsLabel(map.show, shape.id) && <span className="map-row-reacts" title="Reacts to sound or MIDI">{reactsLabel(map.show, shape.id)}</span>}</button>}
+      <span className="map-row-plays">{plays(shape)}</span>
+      {!shape.blocker && map.selectedIds.length === 1 && map.selectedIds[0] === shape.id && <span className="map-route">{zones.has(shape.id) ? `Zone ${zones.get(shape.id)}` : 'Unassigned'}</span>}{reactsLabel(map.show, shape.id) && <span className="map-row-reacts" title="Reacts to sound or MIDI">{reactsLabel(map.show, shape.id)}</span>}</button>}
     {toggles(shape.name, shape.visible, shape.locked, map.solo.shapes.includes(shape.id), {
       show: () => map.dispatch({ type: 'setVisible', shapeId: shape.id, visible: !shape.visible }),
       lock: () => map.dispatch({ type: 'setLocked', shapeId: shape.id, locked: !shape.locked }),

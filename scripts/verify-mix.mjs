@@ -57,7 +57,7 @@ try {
   });
   await check('a preset of an effect on a deck changes that effect alone: new at 0%, then at the amount it has', async () => {
     const lib = page.locator('aside.lib'), layer = () => mix(() => { const { set, part } = window.__studioTest.mix.get(); const { params, rack } = set.decks[part].layers[0]; return { params, rack: Object.keys(rack ?? {}) }; });
-    await page.locator('.mx-deck').first().getByRole('button', { name: 'Effect', exact: true }).click(); await wait(300); const before = await layer();
+    await page.locator('.mx-deck').first().getByRole('button', { name: /^(Effect|Add effect to deck 1)$/ }).click(); await wait(300); const before = await layer();
     await lib.getByRole('button', { name: 'Liquid glass presets', exact: true }).click(); await lib.getByRole('button', { name: 'Glass Rods', exact: true }).click(); const added = await layer();
     assert.equal(added.params.blobAmount, 0, 'it waits at 0%'); assert.equal(added.params.blobForm, 4); assert.equal(added.params.glowMix, before.params.glowMix); assert.ok(before.rack.every(id => added.rack.includes(id)));
     assert.equal(await lib.getByRole('button', { name: 'Glass Rods', exact: true }).getAttribute('aria-pressed'), 'true');

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { MixTarget } from './MixTarget';
 import type { Workspace } from '../../commands/registry';
 import { deleteRefusal, entryNote, filterEntries, instrumentEntries, libraryEntries, usedByText, whereUsed, type LibraryChip, type LibraryEntry } from '../../looks/looks';
 import { requestReveal } from '../../looks/reveal';
@@ -14,7 +15,7 @@ import { newSourceId } from '../mapActions';
 import MapMenu, { type MenuEntry } from '../MapMenu';
 import { statusStore } from './status-store';
 import { performService } from '../../perform/service';
-import { LIBRARY_SIZES, LIBRARY_WIDTH, MIX_LIBRARY_WIDTH, type LibrarySize } from '../useWorkspace';
+import { LIBRARY_SIZES, type LibrarySize } from '../useWorkspace';
 import { Icon } from '../LayerControls';
 import { EffectLibrary } from '../EffectLibrary';
 import { useEffectsTarget, type Place } from '../effects-store';
@@ -90,7 +91,11 @@ function renderOf(entry: LibraryEntry): { preset: string } | { project: Project 
 }
 
 /** A tile or Video clicked: it fills the cell or shape the screen on show chose, or the status line says to choose one. */
-function pick(value: string): void {
+function pick(value: string, mode: Workspace): void {
+  if (mode === 'perform' && !currentShow().performance.scenes.length) {
+    statusStore.warn('first-scene', 'Add a scene first, then choose a look.');
+    return;
+  }
   const refused = pickFromLibrary(value);
   if (refused) say(refused);
 }
@@ -98,7 +103,7 @@ function pick(value: string): void {
 /** What hovering a tile adds to its help, where the workspace has somewhere to put it. */
 function dropHelp(mode: Workspace, entry: LibraryEntry): string | undefined {
   if (mode === 'map') return 'Click to fill the selected shapes, or drag onto any shape.';
-  if (mode === 'mix') return 'Click to put it on the free deck, or drag onto either.';
+  if (mode === 'mix') return 'Load on the deck shown above, or drag to choose a deck.';
   if (mode === 'perform') return 'Click to fill the chosen cell, or drag onto any cell.';
   return mode === 'studio' && entry.value.startsWith('look:') ? 'Click to edit it.' : undefined;
 }
@@ -179,7 +184,7 @@ function Tile({ entry, kind, previews, mode, onOpen, onMenu, renaming, onRenamed
   };
   return <button ref={tile as RefObject<HTMLButtonElement>} type="button" className="lib-item" draggable data-look={kind ? undefined : entry.value}
     data-help={help ? `${named} · ${help}` : named}
-    onPointerEnter={restart} onPointerMove={restart} onPointerLeave={leave} onDragStart={drag} onKeyDown={menuKey} onClick={e => { if (e.detail > 1) return; if (onOpen) { leave(); onOpen(entry.value); } else pick(entry.value); }}
+    onPointerEnter={restart} onPointerMove={restart} onPointerLeave={leave} onDragStart={drag} onKeyDown={menuKey} onClick={e => { if (e.detail > 1) return; if (onOpen) { leave(); onOpen(entry.value); } else pick(entry.value, mode); }}
     onContextMenu={own ? e => { e.preventDefault(); leave(); onMenu(entry, e.clientX, e.clientY, null); } : undefined}>
     {art}
     <span className="lib-name">{entry.name}</span>
@@ -214,6 +219,8 @@ export interface LibraryProps {
   /** Focus mode in Create: the panel steps aside with the rest of the layout. */
   hidden: boolean;
   width: number;
+  minWidth: number;
+  maxWidth: number;
   chip: PanelChip;
   onToggle(): void;
   onWidth(width: number): void;
@@ -236,8 +243,12 @@ export interface LibraryProps {
  * search, a chip per kind and tiles with previews. Collapsed it is a 28 px strip with one Library button. Its right edge
  * drags its width. One preview renderer is held while the panel is shown and given back when it collapses.
  */
-export function Library({ mode, shown, hidden, width, size, chip: chosen, onToggle, onWidth, onSize, onChip, onOpen, create, effects }: LibraryProps) {
+export function Library({ mode, shown, hidden, width, minWidth, maxWidth, size, chip: chosen, onToggle, onWidth, onSize, onChip, onOpen, create, effects }: LibraryProps) {
   const show = useSyncExternalStore(onShowChange, currentShow);
+  const needsScene = mode === 'perform' && !show.performance.scenes.length;
+  useEffect(() => {
+    if (needsScene) return () => statusStore.warn('first-scene', null);
+  }, [needsScene]);
   const place = useSyncExternalStore(onLibraryTarget, libraryTarget), edited = useEffectsTarget('create');
   // Beside Perform, effects go to the look being edited, whichever cell is chosen.
   const target = mode === 'perform' && chosen === 'effects' && edited ? { name: edited.layer.name } : place, rack = useEffectsTarget(effects ?? 'create');
@@ -309,9 +320,8 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
 
   // The width follows the pointer on the page at once (the shell's --lib-w), and is remembered when it is let go.
   const drag = useRef<{ x: number; width: number; now: number } | null>(null);
-  const limits = mode === 'mix' ? MIX_LIBRARY_WIDTH : LIBRARY_WIDTH;
   const live = (next: number) => {
-    const clamped = Math.round(Math.min(limits.max, Math.max(limits.min, next)));
+    const clamped = Math.round(Math.min(maxWidth, Math.max(minWidth, next)));
     aside.current?.closest<HTMLElement>('.studio-shell')?.style.setProperty('--lib-w', `${clamped}px`);
     return clamped;
   };
@@ -342,7 +352,8 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
 
   return <aside ref={aside} className="lib" aria-label="Library" data-shown={shown} data-size={size} data-workspace={mode} hidden={hidden}>
     {!shown ? <button type="button" className="lib-strip" title="Show library · L" onClick={onToggle}>Library</button> : <LibraryList value={list}>
-      {(mode === 'map' || mode === 'perform') && <div className="lib-target" data-empty={!target} title={target?.name}>{target?.name ?? (mode === 'map' ? 'No shape selected' : 'No cell selected')}</div>}
+      {mode === 'mix' && <MixTarget effects={chip === 'effects'} />}
+      {(mode === 'map' || mode === 'perform') && <div className="lib-target" data-empty={!target} title={target?.name}>{target?.name ?? (mode === 'map' ? 'No shape selected' : needsScene ? 'Add a scene first' : 'No cell selected')}</div>}
       <div className="lib-head">
         <label className="lib-search"><Icon name="search" size={14} /><input type="search" aria-label="Search the library" placeholder={chip === 'effects' ? 'Search effects' : 'Search'} value={query}
           onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery(''); }
@@ -354,14 +365,14 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
         {[...(mode === 'live' ? LOOKS_CHIP : create ? CREATE_CHIPS : mode === 'mix' ? MIX_CHIPS : CHIPS), ...(effects ? [{ id: 'effects' as const, label: 'Effects' }] : [])].map(c => <button key={c.id} type="button" aria-pressed={isOn(c.id)} ref={el => { if (isOn(c.id)) el?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }} onClick={() => onChip(c.id)}>{c.label}</button>)}
       </div>
       {chip === 'effects' && effects ? <div key={list} className="lib-grid lib-effects"><EffectLibrary place={effects} query={query} previews={previews} /></div> : mode === 'live' ? <CameraLooks key={list} query={query} /> : create && !lookChip ? <div key={list} className={`lib-grid lib-create lib-${chip}`}>{chip === 'instruments' ? create.instruments : create.presets}</div> : <div key={list} className="lib-grid">
-        {chip === 'media' && (mode === 'map' || mode === 'perform') && <button type="button" className="lib-video" title="Choose a video file for the chosen cell or shape" onClick={e => { if (e.detail <= 1) pick('video'); }}>Video</button>}
+        {chip === 'media' && (mode === 'map' || mode === 'perform') && <button type="button" className="lib-video" title="Choose a video file for the chosen cell or shape" onClick={e => { if (e.detail <= 1) pick('video', mode); }}>Video</button>}
         {groups.map(([group, items]) => <section key={group} className="lib-group">{heading(group, items.length)}{items.map(entry => tile(entry))}</section>)}
         {instruments.length > 0 && <section className="lib-group">{heading('Instruments', instruments.length)}
           {instruments.map(({ kind, start, presets, found }) => <FoldEntry key={kind} id={kind} name={start.name} count={presets.length} found={found} head={tile(start, kind)}>{() => presets.map(entry => tile(entry))}</FoldEntry>)}</section>}
         {empty && <p className="lib-empty">{empty}</p>}
       </div>}
       <div className="lib-edge" role="separator" aria-orientation="vertical" aria-label="Library width" tabIndex={0}
-        aria-valuemin={limits.min} aria-valuemax={limits.max} aria-valuenow={width} title="Drag to change the library's width"
+        aria-valuemin={minWidth} aria-valuemax={maxWidth} aria-valuenow={width} title="Drag to change the library's width"
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key} />
       {menu && <MapMenu className="lib-menu" x={menu.x} y={menu.y} label={menu.entry.name} entries={tileMenu(menu.entry)} onClose={closeMenu} />}
     </LibraryList>}

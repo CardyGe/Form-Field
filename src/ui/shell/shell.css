@@ -128,8 +128,8 @@
   .status-line .workspace-shortcuts kbd:first-child { margin-left: 0; }
 
   /* Camera, Map and Perform draw over Create, between the top bar and the devices along the foot. */
-  /* Both lines are low, so the pictures get the height: whatever stands in them is 24 px, on every screen. What opens from them keeps its own size. */
-  :is(.top-bar, .ws-toolbar) :is(button, select, input:not([type="range"], [type="checkbox"], [type="radio"])):not(.tb-doc *, .tb-pop *, .tb-schemes *, .map-menu *) { height: 24px !important; min-height: 0 !important; padding-block: 0 !important; }
+  /* Both lines are low, so the pictures get the height: whatever stands in them is 24 px, on every screen, but Blackout, which must be easy to hit. What opens from them keeps its own size. */
+  :is(.top-bar, .ws-toolbar) :is(button, select, input:not([type="range"], [type="checkbox"], [type="radio"])):not(.tb-blackout, .tb-doc *, .tb-pop *, .tb-schemes *, .map-menu *) { height: 24px !important; min-height: 0 !important; padding-block: 0 !important; }
   .live-shell { top: 34px; bottom: calc(22px + var(--foot-h, 0px)); }
   /* A workspace that failed: one line and one button, in its place. */
   .panel-failed { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--ff-text); font-size: 12px; }
