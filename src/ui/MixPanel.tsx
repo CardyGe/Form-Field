@@ -154,7 +154,7 @@ function useMixPictures(open: boolean, loaded: boolean, pictures: { current: Pla
 }
 
 export default function MixPanel({ onError, fromCreate, addToShow }: { onError: (message: string) => void; /** Create's own composition as it is now. */ fromCreate(): Project; /** Puts a deck in the show as a look; says why it cannot. */ addToShow(project: Project): string | null }) {
-  const { set, loaded, part, layers, open, guard, displays, failed, canUndo, canRedo, fps: outputFps } = useMix(), { sets, device } = useRack();
+  const { set, loaded, part, layers, open, blackout, guard, displays, failed, canUndo, canRedo, fps: outputFps } = useMix(), { sets, device } = useRack();
   const grouper = useRef(new EditGrouper()).current, [show, setShow] = useState<{ id: string; at: number } | null>(null), [oilFine, setOilFine] = useState(false);
   const pictures = useRef<PlayPictures | null>(null), [drawn, setDrawn] = useState<PlayPictures | null>(null), play = set.view === 'play';
   const { refs, fps: ownFps } = useMixPictures(open, loaded, pictures, onError), fps = open ? outputFps : ownFps;
@@ -258,7 +258,7 @@ export default function MixPanel({ onError, fromCreate, addToShow }: { onError: 
     <div className="mx-stage">
       <Deck side={0} picture={refs.one} project={set.decks[0]} layerIndex={layers[0]} failed={failed[0]} picked={part === 0} {...deckProps} />
       <div className="mx-centre">
-        <header className="mx-out">Output</header>
+        <header className="mx-out">{open && !blackout ? 'Output' : 'Mix preview'}{blackout && <span>Blackout</span>}</header>
         <div className="mx-program"><canvas ref={refs.mix} width={1280} height={720} aria-label="The mix" /></div>
         <Mixer style={set.style} length={set.length} follow={set.follow} picked={part === 'master'}>
           {play ? bank.map((effect, at) => <BankPlace key={effect.id} at={at} effect={effect} layer={master.layer} length={set.length} edit={editMaster} onOpen={id => { mixSession.edit('master'); openEffect(id); }} />) : bank.map((effect, at) => <Pad key={effect.id} at={at} effect={effect} layer={master.layer} definitions={master.definitions} length={set.length} edit={editMaster} grouper={grouper} onOpen={id => { mixSession.edit('master'); openEffect(id); }} />)}
@@ -290,9 +290,13 @@ function Deck({ side, play, onMenu, picture, project, layerIndex, failed, picked
     ...play ? [{ kind: 'separator' as const }, { kind: 'item' as const, label: 'Every effect to 0', disabled: !effects.some(e => finishAmount(e) && layer && shareIn(layer, e.id)), onSelect: () => edit(l => effects.reduce((to, e) => withShare(to, e.id, 0), l)) },
       { kind: 'item' as const, label: 'Remove every effect', danger: true, disabled: !effects.length, onSelect: () => edit(l => effects.reduce((to, e) => removeFinishEffect(to, e, definitions), l)) }] : [],
     { kind: 'separator' }, { kind: 'item', label: 'Clear', danger: true, disabled: !project, onSelect: () => { mixSession.load(null, side); } }];
+  // Add must never create a third row that steals height from eight playable pads.
+  const full = play && effects.length >= PLACES;
+  const add = () => { mixSession.edit(side); browseEffects(); };
   return <section className={`mx-deck${picked ? ' picked' : ''}${live ? ' live' : ''}${dragging ? ' drop-ok' : ''}${dragging && over ? ' drop-over' : ''}`} data-deck={side + 1} style={{ '--share': share } as CSSProperties} aria-label={`Deck ${side + 1}`} onDragEnter={takes} onDragOver={takes}
     onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }} onDrop={e => { if (!carriesLook(e)) return; e.preventDefault(); setOver(false); loadLook(e.dataTransfer.getData(LOOK_DRAG), side); }}>
     <header><button type="button" className="mx-name" aria-pressed={picked} title={`${name} · its devices below · ${side + 1}`} onClick={pick}><b>{side + 1}</b><span>{name}</span></button>
+      {layer && full && <button type="button" className="mx-more mx-add" aria-label={`Add effect to deck ${side + 1}`} title="Add effect" onClick={add}><Icon name="plus" size={16} /></button>}
       <button type="button" className="mx-more" aria-label={`Deck ${side + 1} menu`} aria-haspopup="menu" title="Vary, copy, clear" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); setMenu({ x: box.left, y: box.bottom }); }}><Icon name="more" size={15} /></button></header>
     <button type="button" className="mx-picture" tabIndex={-1} aria-hidden="true" onClick={pick}><canvas ref={picture} width={1280} height={720} /></button>
     <span className="mx-share" aria-hidden="true" title="How much of this deck is in the output" />
@@ -301,7 +305,7 @@ function Deck({ side, play, onMenu, picture, project, layerIndex, failed, picked
       <div className={`mx-knobs${play ? ' pl-places' : ''}`} role="group" aria-label={`Effects on deck ${side + 1}`}>
         {layer && play ? effects.map(e => <EffectPlace key={e.id} side={side} effect={e} look={layer} board={board} chosen={picked && device === e.id} grouper={grouper} onOpen={() => { mixSession.edit(side); onEffect(e.id); }} onMenu={(x, y) => onMenu(side, e.id, x, y)} />)
           : layer && effects.map(e => <EffectKnob key={e.id} effect={e} layer={layer} definitions={definitions} chosen={picked && device === e.id} edit={edit} grouper={grouper} onOpen={() => { mixSession.edit(side); onEffect(e.id); }} />)}
-        {layer && <button type="button" className="mx-add" onClick={() => { mixSession.edit(side); browseEffects(); }}><span className="mx-ring"><Icon name="plus" size={16} /></span>Effect</button>}
+        {layer && !full && <button type="button" className="mx-add" onClick={add}><span className="mx-ring"><Icon name="plus" size={16} /></span>Effect</button>}
         {Array.from({ length: Math.max(0, PLACES - effects.length - 1) }, (_, i) => <div key={i} className="mx-place"><KnobArc at={0} /></div>)}</div>
       <Strip side={side} grouper={grouper} /></div>
     {menu && <MapMenu className="lib-menu" x={menu.x} y={menu.y} label={`Deck ${side + 1}`} entries={entries()} onClose={() => setMenu(null)} />}

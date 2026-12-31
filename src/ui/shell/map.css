@@ -123,3 +123,7 @@
   .map-shape-name { min-height: 28px; }
   .map-row-reacts { padding-right: 2px; }
 }
+
+@layer shell {
+  .rl-rack.rk-none[data-empty="true"] { height: 84px; }
+}

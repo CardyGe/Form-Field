@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { mixSession } from '../../mix/session';
+import { onAir } from '../../mix/mix';
 import type { Workspace } from '../../commands/registry';
 import { deleteRefusal, entryNote, filterEntries, instrumentEntries, libraryEntries, usedByText, whereUsed, type LibraryChip, type LibraryEntry } from '../../looks/looks';
 import { requestReveal } from '../../looks/reveal';
@@ -98,7 +100,7 @@ function pick(value: string): void {
 /** What hovering a tile adds to its help, where the workspace has somewhere to put it. */
 function dropHelp(mode: Workspace, entry: LibraryEntry): string | undefined {
   if (mode === 'map') return 'Click to fill the selected shapes, or drag onto any shape.';
-  if (mode === 'mix') return 'Click to put it on the free deck, or drag onto either.';
+  if (mode === 'mix') return 'Load on the deck shown above, or drag to choose a deck.';
   if (mode === 'perform') return 'Click to fill the chosen cell, or drag onto any cell.';
   return mode === 'studio' && entry.value.startsWith('look:') ? 'Click to edit it.' : undefined;
 }
@@ -214,6 +216,7 @@ export interface LibraryProps {
   /** Focus mode in Create: the panel steps aside with the rest of the layout. */
   hidden: boolean;
   width: number;
+  maxWidth: number;
   chip: PanelChip;
   onToggle(): void;
   onWidth(width: number): void;
@@ -231,12 +234,34 @@ export interface LibraryProps {
   effects?: Place;
 }
 
+// A fader can move every frame. Only publish a new label when its destination or contribution changes.
+function mixDestination() {
+  const side = mixSession.free(), { set } = mixSession.get();
+  if (onAir(mixSession.hands(), side, set.style)) return `Replace ${side + 1} · In mix`;
+  return `Load → ${side + 1} · ${onAir(mixSession.hands(), side ? 0 : 1, set.style) ? 'Off air' : 'Silent'}`;
+}
+
+function followMix(update: () => void) {
+  const stopHands = mixSession.onHands(update), stopEdit = mixSession.subscribe(update);
+  return () => { stopHands(); stopEdit(); };
+}
+
+function MixTarget({ effects }: { effects: boolean }) {
+  const destination = useSyncExternalStore(followMix, effects ? effectDestination : mixDestination);
+  return <div className="lib-target">{destination}</div>;
+}
+
+function effectDestination() {
+  const { part } = mixSession.get();
+  return part === 'master' ? 'Master effects' : `Deck ${part + 1} effects`;
+}
+
 /**
  * The one library, docked on the left of every workspace: the show's looks and videos, the camera and the presets, with
  * search, a chip per kind and tiles with previews. Collapsed it is a 28 px strip with one Library button. Its right edge
  * drags its width. One preview renderer is held while the panel is shown and given back when it collapses.
  */
-export function Library({ mode, shown, hidden, width, size, chip: chosen, onToggle, onWidth, onSize, onChip, onOpen, create, effects }: LibraryProps) {
+export function Library({ mode, shown, hidden, width, maxWidth, size, chip: chosen, onToggle, onWidth, onSize, onChip, onOpen, create, effects }: LibraryProps) {
   const show = useSyncExternalStore(onShowChange, currentShow);
   const place = useSyncExternalStore(onLibraryTarget, libraryTarget), edited = useEffectsTarget('create');
   // Beside Perform, effects go to the look being edited, whichever cell is chosen.
@@ -310,7 +335,7 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
   // The width follows the pointer on the page at once (the shell's --lib-w), and is remembered when it is let go.
   const drag = useRef<{ x: number; width: number; now: number } | null>(null);
   const live = (next: number) => {
-    const clamped = Math.round(Math.min(LIBRARY_WIDTH.max, Math.max(LIBRARY_WIDTH.min, next)));
+    const clamped = Math.round(Math.min(maxWidth, Math.max(LIBRARY_WIDTH.min, next)));
     aside.current?.closest<HTMLElement>('.studio-shell')?.style.setProperty('--lib-w', `${clamped}px`);
     return clamped;
   };
@@ -341,6 +366,7 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
 
   return <aside ref={aside} className="lib" aria-label="Library" data-shown={shown} data-size={size} data-workspace={mode} hidden={hidden}>
     {!shown ? <button type="button" className="lib-strip" title="Show library · L" onClick={onToggle}>Library</button> : <LibraryList value={list}>
+      {mode === 'mix' && <MixTarget effects={chip === 'effects'} />}
       {(mode === 'map' || mode === 'perform') && <div className="lib-target" data-empty={!target} title={target?.name}>{target?.name ?? (mode === 'map' ? 'No shape selected' : 'No cell selected')}</div>}
       <div className="lib-head">
         <label className="lib-search"><Icon name="search" size={14} /><input type="search" aria-label="Search the library" placeholder={chip === 'effects' ? 'Search effects' : 'Search'} value={query}
@@ -360,7 +386,7 @@ export function Library({ mode, shown, hidden, width, size, chip: chosen, onTogg
         {empty && <p className="lib-empty">{empty}</p>}
       </div>}
       <div className="lib-edge" role="separator" aria-orientation="vertical" aria-label="Library width" tabIndex={0}
-        aria-valuemin={LIBRARY_WIDTH.min} aria-valuemax={LIBRARY_WIDTH.max} aria-valuenow={width} title="Drag to change the library's width"
+        aria-valuemin={LIBRARY_WIDTH.min} aria-valuemax={maxWidth} aria-valuenow={width} title="Drag to change the library's width"
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key} />
       {menu && <MapMenu className="lib-menu" x={menu.x} y={menu.y} label={menu.entry.name} entries={tileMenu(menu.entry)} onClose={closeMenu} />}
     </LibraryList>}

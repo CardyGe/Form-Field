@@ -46,7 +46,7 @@ export function Clock() {
 
   useEngineTicks(engine => {
     const now = shown.current;
-    let text = '---', beat = -1, state = '', tone = '';
+    let text = 'Set', beat = -1, state = '', tone = '';
     if (engine) {
       const snap = engine.tempo.snapshot(performance.now() / 1000);
       text = snap.bpm.toFixed(1);
@@ -82,7 +82,7 @@ export function Clock() {
     {/* Kept mounted while typing, so the readout drawn into it is never lost. */}
     <button type="button" className="tb-bpm" aria-label="BPM" hidden={editing} disabled={running}
       title={running ? 'During a show the tempo follows the music: use Tap or Resync' : 'Type a tempo'}
-      onClick={() => setEditing(true)}><span ref={bpm}>---</span><small>BPM</small></button>
+      onClick={() => setEditing(true)}><span ref={bpm}>Set</span><small>BPM</small></button>
     <button type="button" className="tb-chip tb-scale" aria-label="Half the tempo" title="Half the tempo" ref={half} onClick={() => reactivity().scaleTempo(0.5)}>÷2</button>
     <button type="button" className="tb-chip tb-scale" aria-label="Double the tempo" title="Double the tempo" ref={double} onClick={() => reactivity().scaleTempo(2)}>×2</button>
     <span className="tb-beats" ref={beats} aria-hidden="true"><i /><i /><i /><i /></span>

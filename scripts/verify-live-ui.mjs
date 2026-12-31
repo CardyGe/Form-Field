@@ -82,7 +82,7 @@ try {
     await page.locator('header.top-bar button.tb-blackout').click();
     await until(() => lit(page, preview(page)), v => v > .003, 'picture did not return');
     await page.getByLabel('Movement response', { exact: true }).fill('0');
-    await page.getByRole('button', { name: 'Clear', exact: true }).click();
+    await page.getByRole('button', { name: 'Clear picture', exact: true }).click();
     await until(() => lit(page, preview(page), 2), v => v === 0, 'clear left paint');
     await page.getByLabel('Movement response', { exact: true }).fill('1');
   });

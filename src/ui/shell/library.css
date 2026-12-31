@@ -26,7 +26,7 @@
   .lib-video:hover { background: var(--ff-hover); }
   .lib-search { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; gap: 4px; padding: 0 8px; border: 1px solid transparent; border-radius: 4px; background: var(--ff-bg); color: var(--ff-faint); }
   .lib-search:focus-within { border-color: var(--ff-muted); }
-  .lib-search input { flex: 1; min-width: 0; height: 26px; padding: 0; border: 0; background: none; font-size: 12px; }
+  .lib-search input { flex: 1; min-width: 0; height: 28px; padding: 0; border: 0; background: none; font-size: 12px; }
   .lib .lib-search input:focus-visible { outline: none; }
   .lib-search input::placeholder { color: var(--ff-faint); }
   .lib-search input::-webkit-search-cancel-button { display: none; }
@@ -171,4 +171,10 @@
   .lib[data-size="list"] .lib-entry > .lib-item, .lib[data-size="list"] .fx-tile > .fx-add { flex: 1; min-width: 0; }
   .lib[data-size="list"] .fx-star { position: static; flex: none; color: var(--ff-text); filter: none; }
   .lib[data-size]:not([data-size="pictures"]) .instrument-card .lib-more, .lib[data-size="list"] .lib-more { position: relative; bottom: 0; flex: none; min-width: 36px; height: 28px; border-radius: 4px; background: none; }
+}
+
+@layer shell {
+  /* Keep picture recognition, but reserve full colour for the item under the hand. */
+  .lib[data-workspace="mix"] .lib-item:not(:hover,:focus-visible) .lib-art { opacity: .68; }
+  .lib[data-workspace="mix"] .lib-target { font-weight: 600; }
 }

@@ -25,7 +25,7 @@ function PlainBox({ away, spec, onStart, onEnd }: { away?: boolean; spec: PanelS
     <header><strong title={spec.name}>{spec.name}</strong></header>
     <div className="rk-dials">{Array.from({ length: DIAL_COUNT }, (_, i) => {
       const d = spec.dials?.[i];
-      return d ? <RackDial key={`${spec.id} ${d.key}`} number={i + 1} label={d.label} knob={{ name: d.label, usual: (d.reset - d.min) / (d.max - d.min), zero: d.min < 0 && d.max > 0 ? -d.min / (d.max - d.min) : 0 }} read={plainUnits(d).show(d.value)} at={(d.value - d.min) / (d.max - d.min)} step={d.step / (d.max - d.min)} moving={d.moving} asleep={d.asleep} onStart={onStart} onEnd={onEnd}
+      return d ? <RackDial rows={{ device: spec.id, keys: [d.key] }} key={`${spec.id} ${d.key}`} number={i + 1} label={d.label} knob={{ name: d.label, usual: (d.reset - d.min) / (d.max - d.min), zero: d.min < 0 && d.max > 0 ? -d.min / (d.max - d.min) : 0 }} read={plainUnits(d).show(d.value)} at={(d.value - d.min) / (d.max - d.min)} step={d.step / (d.max - d.min)} moving={d.moving} asleep={d.asleep} onStart={onStart} onEnd={onEnd}
         onTurn={at => d.set(snapPlain(d, at))} onReset={() => { onStart(); d.set(d.reset); onEnd(); }} /> : <EmptyDial key={i} number={i + 1} />;
     })}</div>
   </section>;
@@ -54,7 +54,7 @@ function LayerBox({ away, layer, device, title, sets, mapping, onMapping, edit, 
     <header><strong title={title}>{title}</strong>{!rail.own && mapping !== null && <button type="button" className="rk-word" disabled={!sets[name]} title="Back to the ready-made dials" onClick={() => setDials(name, null)}>Reset dials</button>}<button type="button" className="rk-word" aria-pressed={mapping !== null} title={mapping === null ? 'Choose what each dial moves' : undefined} onClick={() => onMapping(mapping === null ? 0 : null)}>{mapping === null ? 'Assign' : 'Done'}</button></header>
     <div className="rk-dials">{Array.from({ length: DIAL_COUNT }, (_, i) => {
       const state = dialState(layer, device, dials[i]), choose = mapping === null ? undefined : () => onMapping(i);
-      return state ? <RackDial key={`${layer.id} ${device} ${i} ${state.targets[0].d.key}`} number={i + 1} label={state.label} read={state.read} at={state.at} step={state.step} knob={knobOf(state)} moving={state.targets.some(t => fixed(layer, t.d.key))} asleep={state.asleep} chosen={mapping === i} onChoose={choose} onStart={onStart} onEnd={onEnd}
+      return state ? <RackDial rows={{ device, keys: state.targets.map(t => t.d.key) }} key={`${layer.id} ${device} ${i} ${state.targets[0].d.key}`} number={i + 1} label={state.label} read={state.read} at={state.at} step={state.step} knob={knobOf(state)} moving={state.targets.some(t => fixed(layer, t.d.key))} asleep={state.asleep} chosen={mapping === i} onChoose={choose} onStart={onStart} onEnd={onEnd}
         onTurn={(at, fine) => edit(l => { const now = dialState(l, device, dials[i]); return now ? turnDial(l, now, at, fine) : l; })}
         onReset={() => act(l => state.targets.reduce((to, t) => writeSetting(to, t.device, t.d.key, usualOf(l, t.d.key)), l))} />
           : <EmptyDial key={i} number={i + 1} chosen={mapping === i} onChoose={choose} />;

@@ -111,8 +111,10 @@ function Pad({ side, device, n, look, board, grouper }: { side: Side; device: De
   const { held, on } = usePull({ down: now => { start.current = [at(a.idX), at(a.idY)]; grouper.begin(); to(now); }, pull: to, up: () => grouper.end(), back: () => put(start.current[0], start.current[1]) });
   if (!a.X && !a.Y) return null;
   const within = ([lo, hi]: readonly [number, number], n: number) => Math.min(hi, Math.max(lo, n));
-  return <div className={`pl-glass pl-pad${n ? ' small' : ''}${held ? ' held' : ''}`} data-pad={`${device}/${n}`} role="group" tabIndex={0} aria-label={[a.X?.[0], a.Y?.[0]].filter(Boolean).join(' and ')} title={[a.X && `Across: ${what(look, a.X)}`, a.Y && `Up: ${what(look, a.Y)}`, 'Double-click: back to the look'].filter(Boolean).join('\n')}
-    style={{ '--x': pct(shareAt(a.rx, at(a.idX))), '--y': pct(1 - shareAt(a.ry, at(a.idY))) } as CSSProperties} {...on} onDoubleClick={() => put(0, 0)}
+  const x = pct(shareAt(a.rx, at(a.idX))), y = pct(shareAt(a.ry, at(a.idY)));
+  const position = [a.X && `${a.X[0]} ${x}`, a.Y && `${a.Y[0]} ${y}`].filter(Boolean).join(', ');
+  return <div aria-description={`${position}. Arrow keys to adjust.`} className={`pl-glass pl-pad${n ? ' small' : ''}${held ? ' held' : ''}`} data-pad={`${device}/${n}`} role="group" tabIndex={0} aria-label={[a.X?.[0], a.Y?.[0]].filter(Boolean).join(' and ')} title={[a.X && `Across: ${what(look, a.X)}`, a.Y && `Up: ${what(look, a.Y)}`, 'Double-click: back to the look'].filter(Boolean).join('\n')}
+    style={{ '--x': x, '--y': `calc(100% - ${y})` } as CSSProperties} {...on} onDoubleClick={() => put(0, 0)}
     onKeyDown={e => { const [h, v] = arrow(e); if (!h && !v) return; e.preventDefault(); e.stopPropagation(); grouper.begin(); put(within(a.rx, at(a.idX) + h * .1), within(a.ry, at(a.idY) + v * .1)); }} onKeyUp={e => { if (e.key.startsWith('Arrow')) grouper.end(); }}>
     <Shot of={p => p.pad(side, device, n)} /><i className="veil" /><i className="rest" style={{ left: pct(shareAt(a.rx, 0)), top: pct(1 - shareAt(a.ry, 0)) }} /><em className="up">{a.Y?.[0]}</em><em className="across">{a.X?.[0]}</em><span className="dot" /></div>;
 }
@@ -147,7 +149,7 @@ export function DeviceInHand({ side, device, name, look, board, grouper, selecte
   const high = LINES(types), rows = lines.length > high ? Math.ceil(lines.length / 2) : lines.length, cols = lines.length > rows ? 2 : 1;
   return <section className={`rl open pl-dev${out ? ' muted' : ''}${selected ? ' picked' : ''}`} data-device={device} aria-label={name} style={{ '--dev': accentOf(look, device) } as CSSProperties} onPointerDownCapture={onSelect} onFocusCapture={e => { if (e.target.matches(':focus-visible')) onSelect(); }}>
     <header onContextMenu={e => { e.preventDefault(); onMenu(e.clientX, e.clientY); }}>
-      {amount && <button type="button" className="rl-light" aria-pressed={out} aria-label={`${name} on`} title={out ? 'Bring it in' : 'Take it out'} onClick={() => mixSession.editDeck(side, l => flipShare(l, device))} />}
+      {amount && <button type="button" className="rl-light" aria-pressed={out} aria-label={`Mute ${name}`} title={out ? 'Bring it in' : 'Take it out'} onClick={() => mixSession.editDeck(side, l => flipShare(l, device))} />}
       <button type="button" className="rk-name" title={`${name} · press for every setting`} onClick={onWhole}><span>{name}</span></button>
       <button type="button" className="rk-more" aria-label={`Every setting of ${name}`} title="Every setting" onClick={onWhole}><Icon name="expand" size={14} /></button>
       <button type="button" className="rl-dots" aria-label={`${name}: more`} aria-haspopup="menu" title="More" onClick={e => { const box = e.currentTarget.getBoundingClientRect(); onMenu(box.right, box.top); }}><Icon name="more" size={14} /></button>
